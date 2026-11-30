@@ -11,7 +11,6 @@
       kmip_environment:
         state: present
         hostname: "test_value"
-        root: "test_value"
       register: create_result
 
     - name: Verify creation
@@ -23,14 +22,12 @@
       kmip_environment:
         state: present
         hostname: "test_value"
-        root: "test_value"
       register: idempotent_result
 
     - name: Delete kmip_environment
       kmip_environment:
         state: absent
         hostname: "test_value"
-        root: "test_value"
       register: delete_result
 
     - name: Verify deletion

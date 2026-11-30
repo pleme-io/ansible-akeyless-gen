@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Copyright: (c) 2026, pleme-io
-# MIT License
+# GNU General Public License v3.0+ (see LICENSES/GPL-3.0-or-later.txt or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 from __future__ import absolute_import, division, print_function
 __metaclass__ = type
@@ -11,6 +11,10 @@ DOCUMENTATION = r'''
 ---
 module: kmip_environment
 short_description: Manages a KMIP environment in Akeyless Vault
+author:
+  - "pleme-io (@pleme-io)"
+extends_documentation_fragment:
+  - drzln0.akeyless.auth
 description:
   - Manage kmip_environment resources.
 options:
@@ -20,16 +24,15 @@ options:
       choices: ["present", "absent"]
       default: present
     certificate_ttl:
-      description: "Server certificate TTL in days"
+      description: ""
       type: int
     hostname:
       description: "Hostname"
       type: str
       required: true
     root:
-      description: "Root path of KMIP Resources"
+      description: ""
       type: str
-      required: true
 '''
 
 EXAMPLES = r'''
@@ -46,71 +49,32 @@ RETURN = r'''
 # No computed fields
 '''
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.drzln0.akeyless.plugins.module_utils.akeyless_client import (
-    get_client, call_api, build_body,
+    run_standard_crud,
 )
 
-
-def create_resource(module, client, token):
-    """Create the resource."""
-    body = build_body("KmipServerSetup", dict(module.params, token=token))
-    return call_api(module, client, "kmip_server_setup", body)
-
-
-def update_resource(module, client, token):
-    """Update not supported by the upstream API -- delete + recreate instead."""
-    module.fail_json(msg="kmip_environment: update not supported, delete+recreate")
-
-
-def delete_resource(module, client, token):
-    """Delete the resource."""
-    body = build_body("KmipDeleteServer", dict(module.params, token=token))
-    return call_api(module, client, "kmip_delete_server", body)
-
-
-def read_resource(module, client, token):
-    """Read the current state of the resource. Returns None if absent."""
-    body = build_body("KmipDescribeServer", {"name": module.params.get("name"), "token": token})
-    return call_api(module, client, "kmip_describe_server", body, swallow_404=True)
+argument_spec = {
+    'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
+    'certificate_ttl': {'type': 'int'},
+    'hostname': {'type': 'str', 'required': True},
+    'root': {'type': 'str'},
+    'gateway_url': {'type': 'str'},
+    'access_id': {'type': 'str'},
+    'access_key': {'type': 'str', 'no_log': True},
+    'access_type': {'type': 'str', 'default': 'access_key'},
+}
 
 
 def main():
-    argument_spec = {
-        'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
-        'certificate_ttl': {'type': 'int'},
-        'hostname': {'type': 'str', 'required': True},
-        'root': {'type': 'str', 'required': True},
-        'gateway_url': {'type': 'str'},
-        'access_id': {'type': 'str'},
-        'access_key': {'type': 'str', 'no_log': True},
-        'access_type': {'type': 'str', 'default': 'access_key'},
-    }
-
-    module = AnsibleModule(
+    run_standard_crud(
         argument_spec=argument_spec,
-        supports_check_mode=True,
+        resource_label="kmip_environment",
+        sdk_create=("KmipServerSetup", "kmip_server_setup"),
+        sdk_update=None,
+        immutable=True,
+        sdk_delete=("KmipDeleteServer", "kmip_delete_server"),
+        sdk_read=("KmipDescribeServer", "kmip_describe_server"),
     )
-
-    client, token = get_client(module)
-    state = module.params.get('state', 'present')
-    current = read_resource(module, client, token)
-
-    if module.check_mode:
-        changed = (current is None and state == 'present') or (current is not None and state == 'absent')
-        module.exit_json(changed=changed)
-
-    if state == 'absent':
-        if current is not None:
-            result = delete_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        module.exit_json(changed=False, msg="kmip_environment already absent")
-    else:
-        if current is None:
-            result = create_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        result = update_resource(module, client, token)
-        module.exit_json(changed=True, result=result)
 
 
 if __name__ == '__main__':

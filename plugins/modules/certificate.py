@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Copyright: (c) 2026, pleme-io
-# MIT License
+# GNU General Public License v3.0+ (see LICENSES/GPL-3.0-or-later.txt or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 from __future__ import absolute_import, division, print_function
 __metaclass__ = type
@@ -11,6 +11,10 @@ DOCUMENTATION = r'''
 ---
 module: certificate
 short_description: Manages a certificate in Akeyless Vault
+author:
+  - "pleme-io (@pleme-io)"
+extends_documentation_fragment:
+  - drzln0.akeyless.auth
 description:
   - Manage certificate resources.
 options:
@@ -20,10 +24,10 @@ options:
       choices: ["present", "absent"]
       default: present
     certificate_data:
-      description: "Content of the certificate in a Base64 format."
+      description: "Content of the certificate PEM in a Base64 format."
       type: str
     delete_protection:
-      description: "Protection from accidental deletion of this object [true/false]"
+      description: "Protection from accidental deletion of this item"
       type: str
     description:
       description: "Description of the object"
@@ -32,26 +36,19 @@ options:
       description: "How many days before the expiration of the certificate would you like to be notified."
       type: list
       elements: str
-    format:
-      description: "CertificateFormat of the certificate and private key, possible values: cer,crt,pem,pfx,p12.
-Required when passing inline certificate content with --certificate-data or --key-data, otherwise format is derived from the file extension."
-      type: str
-    item_custom_fields:
-      description: "Additional custom fields to associate with the item"
-      type: dict
     key:
       description: "The name of a key to use to encrypt the certificate's key (if empty, the
 account default protectionKey key will be used)"
       type: str
     key_data:
-      description: "Content of the certificate's private key in a Base64 format."
+      description: "Content of the certificate's private key PEM in a Base64 format."
       type: str
     name:
       description: "Certificate name"
       type: str
       required: true
     tags:
-      description: "Add tags attached to this object"
+      description: "List of the tags attached to this certificate"
       type: list
       elements: str
 '''
@@ -70,84 +67,36 @@ RETURN = r'''
 # No computed fields
 '''
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.drzln0.akeyless.plugins.module_utils.akeyless_client import (
-    get_client, call_api, build_body,
+    run_standard_crud,
 )
 
-
-def create_resource(module, client, token):
-    """Create the resource."""
-    body = build_body("CreateCertificate", dict(module.params, token=token))
-    return call_api(module, client, "create_certificate", body)
-
-
-def update_resource(module, client, token):
-    """Update the resource."""
-    # WARNING: The following fields are immutable after creation.
-    #   - name
-    # Changing them requires destroy + recreate.
-
-    # TODO(phase-1b): use read_mapping for honest diff
-    body = build_body("UpdateCertificateValue", dict(module.params, token=token))
-    return call_api(module, client, "update_certificate_value", body)
-
-
-def delete_resource(module, client, token):
-    """Delete the resource."""
-    body = build_body("DeleteItem", dict(module.params, token=token))
-    return call_api(module, client, "delete_item", body)
-
-
-def read_resource(module, client, token):
-    """Read the current state of the resource. Returns None if absent."""
-    body = build_body("GetCertificateValue", {"name": module.params.get("name"), "token": token})
-    return call_api(module, client, "get_certificate_value", body, swallow_404=True)
+argument_spec = {
+    'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
+    'certificate_data': {'type': 'str'},
+    'delete_protection': {'type': 'str'},
+    'description': {'type': 'str'},
+    'expiration_event_in': {'type': 'list', 'elements': 'str'},
+    'key': {'type': 'str'},
+    'key_data': {'type': 'str'},
+    'name': {'type': 'str', 'required': True},
+    'tags': {'type': 'list', 'elements': 'str'},
+    'gateway_url': {'type': 'str'},
+    'access_id': {'type': 'str'},
+    'access_key': {'type': 'str', 'no_log': True},
+    'access_type': {'type': 'str', 'default': 'access_key'},
+}
 
 
 def main():
-    argument_spec = {
-        'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
-        'certificate_data': {'type': 'str'},
-        'delete_protection': {'type': 'str'},
-        'description': {'type': 'str'},
-        'expiration_event_in': {'type': 'list', 'elements': 'str'},
-        'format': {'type': 'str'},
-        'item_custom_fields': {'type': 'dict'},
-        'key': {'type': 'str'},
-        'key_data': {'type': 'str'},
-        'name': {'type': 'str', 'required': True},
-        'tags': {'type': 'list', 'elements': 'str'},
-        'gateway_url': {'type': 'str'},
-        'access_id': {'type': 'str'},
-        'access_key': {'type': 'str', 'no_log': True},
-        'access_type': {'type': 'str', 'default': 'access_key'},
-    }
-
-    module = AnsibleModule(
+    run_standard_crud(
         argument_spec=argument_spec,
-        supports_check_mode=True,
+        resource_label="certificate",
+        sdk_create=("CreateCertificate", "create_certificate"),
+        sdk_update=("UpdateCertificateValue", "update_certificate_value"),
+        sdk_delete=("DeleteItem", "delete_item"),
+        sdk_read=("GetCertificateValue", "get_certificate_value"),
     )
-
-    client, token = get_client(module)
-    state = module.params.get('state', 'present')
-    current = read_resource(module, client, token)
-
-    if module.check_mode:
-        changed = (current is None and state == 'present') or (current is not None and state == 'absent')
-        module.exit_json(changed=changed)
-
-    if state == 'absent':
-        if current is not None:
-            result = delete_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        module.exit_json(changed=False, msg="certificate already absent")
-    else:
-        if current is None:
-            result = create_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        result = update_resource(module, client, token)
-        module.exit_json(changed=True, result=result)
 
 
 if __name__ == '__main__':
