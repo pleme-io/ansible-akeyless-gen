@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Copyright: (c) 2026, pleme-io
-# MIT License
+# GNU General Public License v3.0+ (see LICENSES/GPL-3.0-or-later.txt or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 from __future__ import absolute_import, division, print_function
 __metaclass__ = type
@@ -11,6 +11,10 @@ DOCUMENTATION = r'''
 ---
 module: role_rule
 short_description: Manages a role rule in Akeyless Vault
+author:
+  - "pleme-io (@pleme-io)"
+extends_documentation_fragment:
+  - drzln0.akeyless.auth
 description:
   - Manage role_rule resources.
 options:
@@ -54,78 +58,40 @@ RETURN = r'''
 # No computed fields
 '''
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.drzln0.akeyless.plugins.module_utils.akeyless_client import (
-    get_client, call_api, build_body,
+    run_standard_crud,
 )
 
-
-def create_resource(module, client, token):
-    """Create the resource."""
-    body = build_body("SetRoleRule", dict(module.params, token=token))
-    return call_api(module, client, "set_role_rule", body)
-
-
-def update_resource(module, client, token):
-    """Update not supported by the upstream API -- delete + recreate instead."""
-    # WARNING: The following fields are immutable after creation.
-    #   - capability
-    #   - path
-    # Changing them requires destroy + recreate.
-
-    module.fail_json(msg="role_rule: update not supported, delete+recreate")
-
-
-def delete_resource(module, client, token):
-    """Delete the resource."""
-    body = build_body("DeleteRoleRule", dict(module.params, token=token))
-    return call_api(module, client, "delete_role_rule", body)
-
-
-def read_resource(module, client, token):
-    """Read the current state of the resource. Returns None if absent."""
-    body = build_body("GetRole", {"name": module.params.get("name"), "token": token})
-    return call_api(module, client, "get_role", body, swallow_404=True)
+argument_spec = {
+    'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
+    'capability': {'type': 'list', 'required': True, 'elements': 'str'},
+    'path': {'type': 'str', 'required': True},
+    'role_name': {'type': 'str', 'required': True},
+    'rule_type': {'type': 'str'},
+    'ttl': {'type': 'int'},
+    'gateway_url': {'type': 'str'},
+    'access_id': {'type': 'str'},
+    'access_key': {'type': 'str', 'no_log': True},
+    'access_type': {'type': 'str', 'default': 'access_key'},
+}
 
 
 def main():
-    argument_spec = {
-        'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
-        'capability': {'type': 'list', 'required': True, 'elements': 'str'},
-        'path': {'type': 'str', 'required': True},
-        'role_name': {'type': 'str', 'required': True},
-        'rule_type': {'type': 'str'},
-        'ttl': {'type': 'int'},
-        'gateway_url': {'type': 'str'},
-        'access_id': {'type': 'str'},
-        'access_key': {'type': 'str', 'no_log': True},
-        'access_type': {'type': 'str', 'default': 'access_key'},
-    }
-
-    module = AnsibleModule(
+    run_standard_crud(
         argument_spec=argument_spec,
-        supports_check_mode=True,
+        resource_label="role_rule",
+        sdk_create=("SetRoleRule", "set_role_rule"),
+        # WARNING: The following fields are immutable after creation.
+        #   - capability
+        #   - path
+        #   - role_name
+        # Changing them requires destroy + recreate.
+        sdk_update=None,
+        immutable=True,
+        sdk_delete=("DeleteRoleRule", "delete_role_rule"),
+        sdk_read=("GetRole", "get_role"),
+        read_key="role_name",
     )
-
-    client, token = get_client(module)
-    state = module.params.get('state', 'present')
-    current = read_resource(module, client, token)
-
-    if module.check_mode:
-        changed = (current is None and state == 'present') or (current is not None and state == 'absent')
-        module.exit_json(changed=changed)
-
-    if state == 'absent':
-        if current is not None:
-            result = delete_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        module.exit_json(changed=False, msg="role_rule already absent")
-    else:
-        if current is None:
-            result = create_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        result = update_resource(module, client, token)
-        module.exit_json(changed=True, result=result)
 
 
 if __name__ == '__main__':

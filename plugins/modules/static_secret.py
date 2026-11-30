@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Copyright: (c) 2026, pleme-io
-# MIT License
+# GNU General Public License v3.0+ (see LICENSES/GPL-3.0-or-later.txt or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 from __future__ import absolute_import, division, print_function
 __metaclass__ = type
@@ -11,6 +11,10 @@ DOCUMENTATION = r'''
 ---
 module: static_secret
 short_description: Manages a static secret in Akeyless Vault
+author:
+  - "pleme-io (@pleme-io)"
+extends_documentation_fragment:
+  - drzln0.akeyless.auth
 description:
   - Manage static_secret resources.
 options:
@@ -28,31 +32,37 @@ options:
     description:
       description: "Description of the object"
       type: str
-    format:
-      description: "Secret format [text/json/key-value] (relevant only for type 'generic')"
-      type: str
-    max_versions:
-      description: "Set the maximum number of versions, limited by the account settings defaults."
-      type: str
     name:
       description: "Secret name"
       type: str
       required: true
+    password_manager_custom_field:
+      description: "For Password Management use, additional fields"
+      type: dict
+    password_manager_inject_url:
+      description: "For Password Management use, reflect the website context"
+      type: list
+      elements: str
+    password_manager_password:
+      description: "For Password Management use, additional fields"
+      type: str
+    password_manager_username:
+      description: "For Password Management use"
+      type: str
     protection_key:
       description: "Encryption key name for the secret"
       type: str
     tags:
-      description: "Add tags attached to this object"
+      description: "List of the tags attached to this secret"
       type: list
       elements: str
     type:
-      description: "The secret sub type [generic/password]"
+      description: "For Password Management use, reflect the website context"
       type: str
     value:
       description: "The secret value"
       type: str
       required: true
-      no_log: true
 '''
 
 EXAMPLES = r'''
@@ -69,84 +79,40 @@ RETURN = r'''
 # No computed fields
 '''
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.drzln0.akeyless.plugins.module_utils.akeyless_client import (
-    get_client, call_api, build_body,
+    run_standard_crud,
 )
 
-
-def create_resource(module, client, token):
-    """Create the resource."""
-    body = build_body("CreateSecret", dict(module.params, token=token))
-    return call_api(module, client, "create_secret", body)
-
-
-def update_resource(module, client, token):
-    """Update the resource."""
-    # WARNING: The following fields are immutable after creation.
-    #   - name
-    # Changing them requires destroy + recreate.
-
-    # TODO(phase-1b): use read_mapping for honest diff
-    body = build_body("UpdateSecretVal", dict(module.params, token=token))
-    return call_api(module, client, "update_secret_val", body)
-
-
-def delete_resource(module, client, token):
-    """Delete the resource."""
-    body = build_body("DeleteItem", dict(module.params, token=token))
-    return call_api(module, client, "delete_item", body)
-
-
-def read_resource(module, client, token):
-    """Read the current state of the resource. Returns None if absent."""
-    body = build_body("DescribeItem", {"name": module.params.get("name"), "token": token})
-    return call_api(module, client, "describe_item", body, swallow_404=True)
+argument_spec = {
+    'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
+    'accessibility': {'type': 'str'},
+    'delete_protection': {'type': 'bool'},
+    'description': {'type': 'str'},
+    'name': {'type': 'str', 'required': True},
+    'password_manager_custom_field': {'type': 'dict'},
+    'password_manager_inject_url': {'type': 'list', 'elements': 'str'},
+    'password_manager_password': {'type': 'str'},
+    'password_manager_username': {'type': 'str'},
+    'protection_key': {'type': 'str'},
+    'tags': {'type': 'list', 'elements': 'str'},
+    'type': {'type': 'str'},
+    'value': {'type': 'str', 'required': True, 'no_log': True},
+    'gateway_url': {'type': 'str'},
+    'access_id': {'type': 'str'},
+    'access_key': {'type': 'str', 'no_log': True},
+    'access_type': {'type': 'str', 'default': 'access_key'},
+}
 
 
 def main():
-    argument_spec = {
-        'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
-        'accessibility': {'type': 'str'},
-        'delete_protection': {'type': 'bool'},
-        'description': {'type': 'str'},
-        'format': {'type': 'str'},
-        'max_versions': {'type': 'str'},
-        'name': {'type': 'str', 'required': True},
-        'protection_key': {'type': 'str'},
-        'tags': {'type': 'list', 'elements': 'str'},
-        'type': {'type': 'str'},
-        'value': {'type': 'str', 'required': True, 'no_log': True},
-        'gateway_url': {'type': 'str'},
-        'access_id': {'type': 'str'},
-        'access_key': {'type': 'str', 'no_log': True},
-        'access_type': {'type': 'str', 'default': 'access_key'},
-    }
-
-    module = AnsibleModule(
+    run_standard_crud(
         argument_spec=argument_spec,
-        supports_check_mode=True,
+        resource_label="static_secret",
+        sdk_create=("CreateSecret", "create_secret"),
+        sdk_update=("UpdateSecretVal", "update_secret_val"),
+        sdk_delete=("DeleteItem", "delete_item"),
+        sdk_read=("DescribeItem", "describe_item"),
     )
-
-    client, token = get_client(module)
-    state = module.params.get('state', 'present')
-    current = read_resource(module, client, token)
-
-    if module.check_mode:
-        changed = (current is None and state == 'present') or (current is not None and state == 'absent')
-        module.exit_json(changed=changed)
-
-    if state == 'absent':
-        if current is not None:
-            result = delete_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        module.exit_json(changed=False, msg="static_secret already absent")
-    else:
-        if current is None:
-            result = create_resource(module, client, token)
-            module.exit_json(changed=True, result=result)
-        result = update_resource(module, client, token)
-        module.exit_json(changed=True, result=result)
 
 
 if __name__ == '__main__':

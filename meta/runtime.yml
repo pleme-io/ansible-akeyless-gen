@@ -1,1 +1,81 @@
+---
 requires_ansible: '>=2.14.0'
+
+# Action groups: every module under drzln0.akeyless joins the `all`
+# action group so users can set auth + transport options ONCE via
+# `module_defaults` instead of repeating them on every task.
+#
+# Usage:
+#   - hosts: all
+#     module_defaults:
+#       group/drzln0.akeyless.all:
+#         gateway_url: https://gw.example.com
+#         access_id: "{{ lookup('env', 'AKEYLESS_ACCESS_ID') }}"
+#         access_key: "{{ lookup('env', 'AKEYLESS_ACCESS_KEY') }}"
+#         access_type: aws_iam
+#     tasks:
+#       - drzln0.akeyless.role:
+#           state: present
+#           name: deployer-role
+#       # No need to repeat gateway_url/access_id/access_key/access_type
+#       # on this task -- the group default supplies them.
+#
+# tests/sanity/test_action_groups_sync.py asserts every plugins/modules
+# entry is in the list (and no stale entries remain) on every CI run.
+
+action_groups:
+  all:
+    - auth_method_huawei
+    - auth_method_info
+    - auth_methods_info
+    - certificate
+    - classic_key
+    - dfc_key
+    - event_forwarder_info
+    - gateway_migration
+    - gateway_migrations_info
+    - gateway_producer_artifactory
+    - gateway_producer_aws
+    - gateway_producer_azure
+    - gateway_producer_cassandra
+    - gateway_producer_custom
+    - gateway_producer_dockerhub
+    - gateway_producer_eks
+    - gateway_producer_gcp
+    - gateway_producer_github
+    - gateway_producer_gke
+    - gateway_producer_hanadb
+    - gateway_producer_k8s
+    - gateway_producer_ldap
+    - gateway_producer_mongo
+    - gateway_producer_mssql
+    - gateway_producer_mysql
+    - gateway_producer_oracle
+    - gateway_producer_ping
+    - gateway_producer_postgresql
+    - gateway_producer_rabbitmq
+    - gateway_producer_rdp
+    - gateway_producer_redshift
+    - gateway_producer_snowflake
+    - gateway_producers_info
+    - gateways_info
+    - item_info
+    - items_info
+    - kmip_client
+    - kmip_client_v2
+    - kmip_clients_info
+    - kmip_environment
+    - kmip_environment_v2
+    - pki_cert_issuer
+    - role
+    - role_auth_method_assoc
+    - role_info
+    - role_rule
+    - roles_info
+    - secret_to_file
+    - secret_value_info
+    - sra_bastions_info
+    - ssh_cert_issuer
+    - static_secret
+    - targets_info
+    - tokenizer
